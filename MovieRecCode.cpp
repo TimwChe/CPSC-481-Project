@@ -3,6 +3,11 @@
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
+#include <cmath>
+#include <algorithm>
+#include <sstream>
+#include <fstream>
+#include <iomanip>
 
 //==================== Data Strutures =================================
 struct Movie {
@@ -50,7 +55,7 @@ public:
         }
         return tokens;
     }
-static std::vector<Movie> loadFromIMDbTSV(const std::string& basicsPath, const std::string& crewPath, size_t maxLimit = 5000) {
+    static std::vector<Movie> loadFromIMDbTSV(const std::string& basicsPath, const std::string& crewPath, size_t maxLimit = 5000) {
         std::unordered_map<std::string, Movie> movieMap;
         std::ifstream basicsFile(basicsPath);
         std::string line;
@@ -150,8 +155,8 @@ public:
         }
         return vec;
     }
-//Builds the User Preference Vector
-std::vector<double> buildUserVector(const UserProfile& user, const std::vector<Movie>& catalog) const {
+    //Builds the User Preference Vector
+    std::vector<double> buildUserVector(const UserProfile& user, const std::vector<Movie>& catalog) const {
         std::vector<double> userVec(featureVocab.size(), 0.0);
 
         //This loop states the user's base favorite genres
@@ -246,8 +251,8 @@ public:
             }
         }
 
-//Mood Alignment
-auto moodTargetGenres = getMoodGenres(ctx.mood);
+    //Mood Alignment
+    auto moodTargetGenres = getMoodGenres(ctx.mood);
         int moodMatches = 0;
         for (const auto& mg : moodTargetGenres) {
             if (std::find(movie.genres.begin(), movie.genres.end(), mg) != movie.genres.end()) {
