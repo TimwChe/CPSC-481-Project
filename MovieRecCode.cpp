@@ -32,6 +32,13 @@ struct UserProfile {
     std::vector<UserRating> ratingHistory;
 };
 
+struct ViewingContext {
+    std::string mood;
+    int availableTimeMinutes;
+    std::vector<std::string> desiredGenres;
+    int groupSize;
+};
+
 struct RecommendationResult {
     Movie movie;
     double baseCosineSimilarity;
@@ -41,8 +48,7 @@ struct RecommendationResult {
 };
 
 //===================== Dataset Processing ====================================
-class DatasetManager()
-{
+class DatasetManager {
 public:
     static std::vector<std::string> split(const std::string& str, char delimiter) {
         std::vector<std::string> tokens;
@@ -74,7 +80,7 @@ public:
             // isAdult(4), startYear(5), endYear(6), runtimeMinutes(7), genres(8)
             if (cols.size() >= 9 && cols[1] == "movie") {
                 Movie m;
-                m.tconst = cols[0];
+                m.IMDb_ID = cols[0];
                 m.title = cols[2];
                 try {
                     m.releaseYear = std::stoi(cols[5]);
@@ -83,7 +89,7 @@ public:
                     continue;
                 }
                 m.genres = split(cols[8], ',');
-                movieMap[m.tconst] = m;
+                movieMap[m.IMDb_ID] = m;
                 count++;
             }
         }
@@ -111,6 +117,7 @@ public:
         }
         return results;
     }
+};
 
 //===================== Content-Based Filtering and Cosine Similarity Engine ====================================
 class ContentBasedEngine {
@@ -160,7 +167,7 @@ public:
         std::vector<double> userVec(featureVocab.size(), 0.0);
 
         //This loop states the user's base favorite genres
-        for (const auto& g : user.baseFavoriteGenres) {
+        for (const auto& g : user.FavoriteGenres) {
             auto it = featureVocab.find("GENRE:" + g);
             if (it != featureVocab.end()) {
                 userVec[it->second] += 1.5;
@@ -396,12 +403,11 @@ std::sort(candidates.begin(), candidates.end(), [](const RecommendationResult& a
 int main()
 {
     PredictFlixApp app;
-    app.initialize();
 
     // Create a user profile
     UserProfile user;
     user.username = "Alex_CPSC";
-    user.baseFavoriteGenres = {"Sci-Fi", "Action", "Thriller"};
+    user.FavoriteGenres = {"Sci-Fi", "Action", "Thriller"};
     user.ratingHistory = {
         {"Inception", 5.0},
         {"The Matrix", 4.8},
