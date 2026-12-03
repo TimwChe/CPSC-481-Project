@@ -215,6 +215,12 @@ public:
 //========================= Context-Aware Scoring Engine =========================================
 class ContextAwareScorer {
 private:
+    //this is the helper to do case-insensitive genre/mood comparisons
+    static std::string toLower(std::string s) {
+        std::transform(s.begin(), s.end(), s.begin(),
+                       [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        return s;
+    }
     // Maps user mood to associated film genres
     static std::vector<std::string> getMoodGenres(const std::string& mood) {
         std::string m = mood;
@@ -258,7 +264,7 @@ public:
             }
         }
 
-    //Mood Alignment
+    //2. Mood Alignment
     auto moodTargetGenres = getMoodGenres(ctx.mood);
         int moodMatches = 0;
         for (const auto& mg : moodTargetGenres) {
@@ -283,7 +289,29 @@ public:
             reasonStream << "[Matches requested genre] ";
         }
 
-        //Viewing group size
+        // 3. CURRENT SCENARIO GENRE PREFERENCE (Case-insensitive & dominant weight)
+        int genreMatches = 0;
+        for (const auto& dg : ctx.desiredGenres) {
+            std::string target = toLower(dg);
+            for (const auto& mg : movie.genres) {
+                if (target == toLower(mg)) {
+                    genreMatches++;
+                }
+            }
+        }
+        
+        if (!ctx.desiredGenres.empty()) {
+            if (genreMatches > 0) {
+                // Strong boost so the user's explicit session genre pick leads the rankings
+                multiplier *= (1.0 + 0.65 * genreMatches);
+                reasonStream << "[Matches " << genreMatches << " requested genre(s)] ";
+            } else {
+                // Dampen movies that don't include any of the user's picked genres
+                multiplier *= 0.45;
+            }
+        }
+        
+        // 4. Viewing group size
         if (ctx.groupSize == 1) {
             // Solo viewing favors deep dramas, complex mysteries, or niche films
             if (std::find(movie.genres.begin(), movie.genres.end(), "Drama") != movie.genres.end() ||
