@@ -352,7 +352,6 @@ private:
 
 public:
     void initialize() {
-        // Attempt to load IMDb TSVs if placed in working directory; otherwise use rich sample dataset
         catalog = DatasetManager::loadFromIMDbTSV("title.basics.tsv", "title.crew.tsv");
         if (catalog.empty()) {
             std::cout << "[System] IMDb TSV files not detected in root directory. Loaded built-in 20-movie dataset.\n";
@@ -363,18 +362,21 @@ public:
         cbEngine.buildVocabulary(catalog);
     }
 
+    const std::vector<Movie>& getCatalog() const {
+        return catalog;
+    }
+
     std::vector<RecommendationResult> recommend(const UserProfile& user, const ViewingContext& context, size_t topK = 5) {
         auto userVec = cbEngine.buildUserVector(user, catalog);
 
-        // Track already-watched movies so we only recommend fresh titles
         std::unordered_set<std::string> watched;
         for (const auto& r : user.ratingHistory) {
-            watched.insert(r.movieTitle);
+            watched.insert(ContentBasedEngine::toLower(r.movieTitle));
         }
 
         std::vector<RecommendationResult> candidates;
         for (const auto& movie : catalog) {
-            if (watched.count(movie.title)) continue;
+            if (watched.count(ContentBasedEngine::toLower(movie.title))) continue;
 
             auto movieVec = cbEngine.vectorizeMovie(movie);
             double cosineSim = ContentBasedEngine::computeCosineSimilarity(userVec, movieVec);
@@ -387,8 +389,7 @@ public:
             }
         }
 
-//Sort descending filter by Final Context-Adjusted Score
-std::sort(candidates.begin(), candidates.end(), [](const RecommendationResult& a, const RecommendationResult& b) {
+        std::sort(candidates.begin(), candidates.end(), [](const RecommendationResult& a, const RecommendationResult& b) {
             return a.finalScore > b.finalScore;
         });
 
@@ -428,8 +429,92 @@ std::sort(candidates.begin(), candidates.end(), [](const RecommendationResult& a
     }
 };
 
+//================== Input Helpers & Interactive Profile Builders ===================================
+std::string trim(const std::string& s) {
+    size_t start = s.find_first_not_of(" \t\r\n");
+    if (start == std::string::npos) return "";
+    size_t end = s.find_last_not_of(" \t\r\n");
+    return s.substr(start, end - start + 1);
+}
+
+std::vector<std::string> parseCommaList(const std::string& input) {
+    std::vector<std::string> items;
+    for (const auto& token : DatasetManager::split(input, ',')) {
+        std::string cleaned = trim(token);
+        if (!cleaned.empty()) items.push_back(cleaned);
+    }
+    return items;
+}
+
+//Creates User profile for the user to make and gather their preferences
+UserProfile createCustomUserProfile(const std::vector<Movie>& catalog) {
+    UserProfile user;
+
+    std::cout << "\n=== Build Your PredictFlix Base Profile ===\n";
+    std::cout << "Enter your username: ";
+    std::getline(std::cin, user.username);
+    if (trim(user.username).empty()) user.username = "Guest_User";
+
+    std::cout << "Enter your all-time favorite genres (comma-separated, e.g., Sci-Fi, Comedy, Drama): ";
+    std::string favGenresLine;
+    std::getline(std::cin, favGenresLine);
+    user.FavoriteGenres = parseCommaList(favGenresLine);
+
+    std::cout << "\nAvailable Movies in Catalog to Rate:\n";
+    size_t displayLimit = std::min<size_t>(catalog.size(), 20);
+    for (size_t i = 0; i < displayLimit; ++i) {
+        std::cout << "  - " << catalog[i].title << " (" << catalog[i].releaseYear << ")\n";
+    }
+
+    int numRatings = 0;
+    std::cout << "\nHow many past movies from the list above would you like to rate? ";
+    std::cin >> numRatings;
+    std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+
+    for (int i = 0; i < numRatings; ++i) {
+        UserRating ur;
+        std::cout << "Movie #" << (i + 1) << " exact title: ";
+        std::getline(std::cin, ur.movieTitle);
+        ur.movieTitle = trim(ur.movieTitle);
+
+        std::cout << "Your rating for '" << ur.movieTitle << "' (1.0 to 5.0): ";
+        std::cin >> ur.rating;
+        std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+
+        user.ratingHistory.push_back(ur);
+    }
+
+    return user;
+}
+
+// This function is called to gather the user's movie preference
+ViewingContext createCustomContext() {
+    ViewingContext ctx;
+
+    std::cout << "\n=== Describe Your Current Viewing Scenario ===\n";
+    std::cout << "Current mood (Happy / Tense / Thoughtful / Relaxed / Adventurous): ";
+    std::getline(std::cin, ctx.mood);
+    ctx.mood = trim(ctx.mood);
+
+    std::cout << "Available time to watch in minutes (e.g., 95, 120, 160): ";
+    std::cin >> ctx.availableTimeMinutes;
+    std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+
+    std::cout << "Genres you want right now (comma-separated, or leave blank): ";
+    std::string sessionGenresLine;
+    std::getline(std::cin, sessionGenresLine);
+    ctx.desiredGenres = parseCommaList(sessionGenresLine);
+
+    std::cout << "Viewing group size (1 = Solo, 2 = Pair, 3+ = Group): ";
+    std::cin >> ctx.groupSize;
+    std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+
+    return ctx;
+}
+
 int main()
 {
+    std::cout << "\n----- Running a Sample User & Sample Scenarios -----\n";
     // Create a user profile
     UserProfile user;
     user.username = "Alex_CPSC";
@@ -465,6 +550,9 @@ int main()
     auto recsB = app.recommend(user, scenarioB, 3);
     PredictFlixApp::printRecommendations(user, scenarioB, recsB);
 
+    // Collects the user's reference and rating
+    UserProfile user = createCustomUserProfile(app.getCatalog());
+
     //Custom Scenario prompt that is interactive
     char choice;
     std::cout << "Would you like to test a custom scenario interactively? (y/n): ";
@@ -486,6 +574,23 @@ int main()
 
         auto customRecs = app.recommend(user, customCtx, 5);
         PredictFlixApp::printRecommendations(user, customCtx, customRecs);
+    }
+
+    // Loop so the user can test different moods, time limits, and group sizes
+     char choice;
+    std::cout << "Would you like to let the AI predict your favorite movie? (y/n): ";
+    if (std::cin >> choice && (choice == 'y' || choice == 'Y')) {
+        char again = 'y';
+        while (again == 'y' || again == 'Y') {
+            ViewingContext ctx = createCustomContext();
+            auto recommendations = app.recommend(user, ctx, 5);
+            std::cout << "\nAre these movies one of your favorites?" << std::endl;      
+            PredictFlixApp::printRecommendations(user, ctx, recommendations);
+    
+            std::cout << "Test another scenario with this profile? (y/n): ";
+            std::cin >> again;
+            std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+        }
     }
     
     return 0;
