@@ -47,7 +47,7 @@ struct RecommendationResult {
     std::string explanation;
 };
 
-//===================== Dataset Processing ====================================
+//============================ Dataset Processing ====================================
 class DatasetManager {
 public:
     static std::vector<std::string> split(const std::string& str, char delimiter) {
@@ -195,7 +195,7 @@ public:
         return userVec;
     }
 
-    //This will computes the Cosine Similarity between two feature vectors
+    //This will compute the Cosine Similarity between two feature vectors
     static double computeCosineSimilarity(const std::vector<double>& vecA, const std::vector<double>& vecB) {
         double dotProduct = 0.0;
         double normA = 0.0;
@@ -271,7 +271,7 @@ public:
             reasonStream << "[Matches '" << ctx.mood << "' mood] ";
         }
 
-        // 3. CURRENT SCENARIO GENRE PREFERENCE
+        //Current scenario genere preference
         int genreMatches = 0;
         for (const auto& dg : ctx.desiredGenres) {
             for (const auto& mg : movie.genres) {
@@ -283,7 +283,7 @@ public:
             reasonStream << "[Matches requested genre] ";
         }
 
-        // 4. VIEWING GROUP SIZE ADAPTATION
+        //Viewing group size
         if (ctx.groupSize == 1) {
             // Solo viewing favors deep dramas, complex mysteries, or niche films
             if (std::find(movie.genres.begin(), movie.genres.end(), "Drama") != movie.genres.end() ||
@@ -402,8 +402,6 @@ std::sort(candidates.begin(), candidates.end(), [](const RecommendationResult& a
 
 int main()
 {
-    PredictFlixApp app;
-
     // Create a user profile
     UserProfile user;
     user.username = "Alex_CPSC";
