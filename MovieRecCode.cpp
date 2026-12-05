@@ -8,6 +8,8 @@
 #include <sstream>
 #include <fstream>
 #include <iomanip>
+#include <limits>
+#include <cctype>
 
 //==================== Data Strutures =================================
 struct Movie {
@@ -117,6 +119,43 @@ public:
         }
         return results;
     }
+
+    static std::vector<Movie> loadSampleCatalog() {
+        return {
+            {"tt1375666", "Inception", 2010, 148,
+             {"Action", "Sci-Fi"},
+             {"Christopher Nolan"}, {}, 4.5},
+
+            {"tt0133093", "The Matrix", 1999, 136,
+             {"Action", "Sci-Fi"},
+             {"The Wachowskis"}, {}, 4.7},
+
+            {"tt1130884", "Shutter Island", 2010, 138,
+             {"Mystery", "Thriller"},
+             {"Martin Scorsese"}, {}, 4.0},
+
+            {"tt0181689", "Minority Report", 2002, 145,
+             {"Action", "Sci-Fi", "Thriller"},
+             {"Steven Spielberg"}, {}, 4.3},
+
+            {"tt1809398", "Lockout", 2012, 95,
+             {"Action", "Sci-Fi", "Thriller"},
+             {}, {}, 3.5},
+
+            {"tt0088763", "Back to the Future", 1985, 116,
+             {"Adventure", "Comedy", "Sci-Fi"},
+             {"Robert Zemeckis"}, {}, 4.8},
+
+            {"tt0114709", "Toy Story", 1995, 81,
+             {"Animation", "Adventure", "Comedy"},
+             {"John Lasseter"}, {}, 4.8},
+
+            {"tt1454468", "Gravity", 2013, 91,
+             {"Sci-Fi", "Thriller"},
+             {"Alfonso Cuaron"}, {}, 4.2}
+        };
+    }
+
 };
 
 //===================== Content-Based Filtering and Cosine Similarity Engine ====================================
@@ -278,18 +317,6 @@ public:
         }
 
         //Current scenario genere preference
-        int genreMatches = 0;
-        for (const auto& dg : ctx.desiredGenres) {
-            for (const auto& mg : movie.genres) {
-                if (dg == mg) genreMatches++;
-            }
-        }
-        if (genreMatches > 0) {
-            multiplier += 0.35 * genreMatches;
-            reasonStream << "[Matches requested genre] ";
-        }
-
-        // 3. CURRENT SCENARIO GENRE PREFERENCE (Case-insensitive & dominant weight)
         int genreMatches = 0;
         for (const auto& dg : ctx.desiredGenres) {
             std::string target = toLower(dg);
@@ -514,6 +541,10 @@ ViewingContext createCustomContext() {
 
 int main()
 {
+    //Run the class PredictFlixApp to load the dataset.
+    PredictFlixApp app;
+    app.initialize();
+    
     std::cout << "\n----- Running a Sample User & Sample Scenarios -----\n";
     // Create a user profile
     UserProfile user;
@@ -551,7 +582,7 @@ int main()
     PredictFlixApp::printRecommendations(user, scenarioB, recsB);
 
     // Collects the user's reference and rating
-    UserProfile user = createCustomUserProfile(app.getCatalog());
+    UserProfile customUser = createCustomUserProfile(app.getCatalog());
 
     //Custom Scenario prompt that is interactive
     char choice;
@@ -577,9 +608,9 @@ int main()
     }
 
     // Loop so the user can test different moods, time limits, and group sizes
-     char choice;
+     char customChoice;
     std::cout << "Would you like to let the AI predict your favorite movie? (y/n): ";
-    if (std::cin >> choice && (choice == 'y' || choice == 'Y')) {
+    if (std::cin >> customChoice && (customChoice == 'y' || customChoice == 'Y')) {
         char again = 'y';
         while (again == 'y' || again == 'Y') {
             ViewingContext ctx = createCustomContext();
