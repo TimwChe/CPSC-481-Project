@@ -593,33 +593,12 @@ int main()
     // Collects the user's reference and rating
     UserProfile customUser = createCustomUserProfile(app.getCatalog());
 
-    //Custom Scenario prompt that is interactive
-    char choice;
-    std::cout << "Would you like to test a custom scenario interactively? (y/n): ";
-    if (std::cin >> choice && (choice == 'y' || choice == 'Y')) {
-        ViewingContext customCtx;
-        std::cout << "Enter current mood (Happy / Tense / Thoughtful / Relaxed / Adventurous): ";
-        std::cin >> customCtx.mood;
-
-        std::cout << "Enter available time in minutes (e.g., 95, 120, 160): ";
-        std::cin >> customCtx.availableTimeMinutes;
-
-        std::cout << "Enter preferred genre for this session (e.g., Comedy, Action, Sci-Fi, Mystery, Drama, Horror): ";
-        std::string genreInput;
-        std::cin >> genreInput;
-        customCtx.desiredGenres = {genreInput};
-
-        std::cout << "Enter viewing group size (1 = Solo, 2 = Pair, 3+ = Group): ";
-        std::cin >> customCtx.groupSize;
-
-        auto customRecs = app.recommend(customUser, customCtx, 5);
-        PredictFlixApp::printRecommendations(customUser, customCtx, customRecs);
-    }
-
     // Loop so the user can test different moods, time limits, and group sizes
     char customChoice;
-    std::cout << "Would you like to let the AI predict your favorite movie? (y/n): ";
+    std::cout << "\nWould you like to let the AI predict your favorite movie? (y/n): ";
     if (std::cin >> customChoice && (customChoice == 'y' || customChoice == 'Y')) {
+        //flush the newline
+        std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
         char again = 'y';
         while (again == 'y' || again == 'Y') {
             ViewingContext ctx = createCustomContext();
