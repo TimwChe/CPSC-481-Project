@@ -172,6 +172,13 @@ private:
     }
 
 public:
+
+    static std::string toLower(std::string s) {
+        std::transform(s.begin(), s.end(), s.begin(),
+                       [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        return s;
+    }
+
     // Builds vocabulary across all genres, directors, and actors in the dataset
     void buildVocabulary(const std::vector<Movie>& movies) {
         featureVocab.clear();
@@ -207,9 +214,11 @@ public:
 
         //This loop states the user's base favorite genres
         for (const auto& g : user.FavoriteGenres) {
-            auto it = featureVocab.find("GENRE:" + g);
-            if (it != featureVocab.end()) {
-                userVec[it->second] += 1.5;
+            std::string target = toLower(g);
+            for (const auto& kv : featureVocab) {
+                if (kv.first.rfind("GENRE:", 0) == 0 && toLower(kv.first.substr(6)) == target) {
+                    userVec[kv.second] += 1.5;
+                }
             }
         }
 
@@ -603,20 +612,20 @@ int main()
         std::cout << "Enter viewing group size (1 = Solo, 2 = Pair, 3+ = Group): ";
         std::cin >> customCtx.groupSize;
 
-        auto customRecs = app.recommend(user, customCtx, 5);
-        PredictFlixApp::printRecommendations(user, customCtx, customRecs);
+        auto customRecs = app.recommend(customUser, customCtx, 5);
+        PredictFlixApp::printRecommendations(customUser, customCtx, customRecs);
     }
 
     // Loop so the user can test different moods, time limits, and group sizes
-     char customChoice;
+    char customChoice;
     std::cout << "Would you like to let the AI predict your favorite movie? (y/n): ";
     if (std::cin >> customChoice && (customChoice == 'y' || customChoice == 'Y')) {
         char again = 'y';
         while (again == 'y' || again == 'Y') {
             ViewingContext ctx = createCustomContext();
-            auto recommendations = app.recommend(user, ctx, 5);
+            auto recommendations = app.recommend(customUser, ctx, 5);
             std::cout << "\nAre these movies one of your favorites?" << std::endl;      
-            PredictFlixApp::printRecommendations(user, ctx, recommendations);
+            PredictFlixApp::printRecommendations(customUser, ctx, recommendations);
     
             std::cout << "Test another scenario with this profile? (y/n): ";
             std::cin >> again;
