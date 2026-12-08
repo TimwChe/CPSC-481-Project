@@ -63,6 +63,18 @@ public:
         }
         return tokens;
     }
+
+    // Keep all columns intact (do NOT drop "\N" here, or column indices shift)
+    static std::vector<std::string> splitKeepColumn(const std::string& str, char delimiter) {
+        std::vector<std::string> tokens;
+        std::stringstream ss(str);
+        std::string token;
+        while (std::getline(ss, token, delimiter)) {
+            tokens.push_back(token);
+        }
+        return tokens;
+    }
+
     static std::vector<Movie> loadFromIMDbTSV(const std::string& basicsPath, const std::string& crewPath, size_t maxLimit = 5000) {
         std::unordered_map<std::string, Movie> movieMap;
         std::ifstream basicsFile(basicsPath);
@@ -77,10 +89,13 @@ public:
         size_t count = 0;
 
         while (std::getline(basicsFile, line) && count < maxLimit) {
-            auto cols = split(line, '\t');
+            auto cols = splitKeepColumn(line, '\t');
             // IMDb basics columns: tconst(0), titleType(1), primaryTitle(2), originalTitle(3),
             // isAdult(4), startYear(5), endYear(6), runtimeMinutes(7), genres(8)
             if (cols.size() >= 9 && cols[1] == "movie") {
+                if (cols[5] == "\\N" || cols[7] == "\\N" || cols[8] == "\\N") {
+                    continue; // Skip movies missing year, runtime, or genres
+                }
                 Movie m;
                 m.IMDb_ID = cols[0];
                 m.title = cols[2];
@@ -102,7 +117,7 @@ public:
         if (crewFile.is_open()) {
             std::getline(crewFile, line); // Skip header
             while (std::getline(crewFile, line)) {
-                auto cols = split(line, '\t');
+                auto cols = splitKeepColumn(line, '\t');
                 if (cols.size() >= 2 && movieMap.count(cols[0])) {
                     movieMap[cols[0]].directors = split(cols[1], ',');
                     if (cols.size() >= 3) {
