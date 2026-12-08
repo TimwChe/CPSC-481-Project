@@ -503,7 +503,7 @@ UserProfile createCustomUserProfile(const std::vector<Movie>& catalog) {
     }
 
     int numRatings = 0;
-    std::cout << "\nHow many past movies from the list above would you like to rate? ";
+    std::cout << "\nHow many past movies from the list above would you like to rate? (insert a number)";
     std::cin >> numRatings;
     std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
 
